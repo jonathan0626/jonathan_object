@@ -4,6 +4,8 @@
 **Jonathan_Object** is a FiveM script that allows you to create, manage, and display custom props and peds in GTA V.  
 It supports spawning objects with floating text, NPCs with animations, resource collection points, crafting stations, and interactive decorations.  
 This resource enhances roleplay and survival gameplay by providing immersive world-building elements.  
+<img width="1189" height="819" alt="image" src="https://github.com/user-attachments/assets/403ea8a5-1a23-4db3-b71a-4f764992ff8a" />
+
 
 ## Features
 - Spawn static props and NPCs with customizable coordinates and headings  
