@@ -88,4 +88,9 @@ node --test tests/nui.test.cjs
 
 The suites simulate FiveM natives and NUI messages. In game, approach the work light, press **X**, leave the text radius and return. Move beyond the unload boundary and back to check that only one light appears.
 
+<p align="center">
+  <a href="https://github.com/jonathan0626#fivem-scripts"><picture><source media="(max-width: 720px)" srcset="./docs/images/j-tech/all-mobile.svg"><img width="100%" src="./docs/images/j-tech/all.svg" alt="J-Tech Scripts — All 12 FiveM scripts"></picture></a><br>
+  <a href="https://github.com/jonathan0626/jonathan_propmenu"><picture><source media="(max-width: 720px)" srcset="./docs/images/j-tech/propmenu-mobile.svg"><img width="33.33%" src="./docs/images/j-tech/propmenu.svg" alt="Prop Menu — Inspect 3D models"></picture></a><a href="https://github.com/jonathan0626/jonathan_npc"><picture><source media="(max-width: 720px)" srcset="./docs/images/j-tech/npc-mobile.svg"><img width="33.33%" src="./docs/images/j-tech/npc.svg" alt="Custom NPCs — Animations &amp; labels"></picture></a><a href="https://github.com/jonathan0626/jonathan_blips"><picture><source media="(max-width: 720px)" srcset="./docs/images/j-tech/blips-mobile.svg"><img width="33.33%" src="./docs/images/j-tech/blips.svg" alt="Map Blips — GPS waypoints"></picture></a>
+</p>
+
 [MIT License](LICENSE) · Jonathan Peng
