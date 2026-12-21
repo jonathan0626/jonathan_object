@@ -2,7 +2,7 @@
 -- gets a fresh state so a delayed load cannot create anything after departure.
 PropStream = {}
 
-local active, queue, inUse = {}, {}, {}
+local active, queue, pending, inUse = {}, {}, {}, {}
 local workers, maxWorkers = 0, 4
 local loadTimeout, retryDelay = 5000, 15000
 local spawn2 = Config.propdistance ^ 2
@@ -39,10 +39,39 @@ local function release(key)
     if type(key) == 'string' then RemoveAnimDict(key) else SetModelAsNoLongerNeeded(key) end
 end
 
-local function awaitAsset(state, key, loaded)
+-- One worker polls each distinct model or animation dictionary. A placement
+-- can join an existing request even after the worker has started waiting.
+local worker
+local function enqueue(state, key)
+    local batch = pending[key]
+    if batch then
+        batch[#batch + 1] = state
+        return
+    end
+    batch = { key = key, state }
+    pending[key] = batch
+    queue[#queue + 1] = batch
+    if workers < maxWorkers then
+        workers = workers + 1
+        CreateThread(worker)
+    end
+end
+
+local function needed(batch)
+    for _, state in ipairs(batch) do
+        if active[state.slot] == state then return true end
+    end
+    return false
+end
+
+local function awaitAsset(batch)
+    local key = batch.key
+    local loaded = type(key) == 'string' and HasAnimDictLoaded or HasModelLoaded
     local start = GetGameTimer()
+    if not needed(batch) then return false end
     request(key)
-    while active[state.slot] == state do
+    batch.requested = true
+    while needed(batch) do
         if loaded(key) then return true end
         if elapsed(start) >= loadTimeout then break end
         Wait(40)
@@ -110,23 +139,8 @@ local function create(state, animate)
     return true
 end
 
-local function populate(state)
+local function populate(state, animate)
     local slot = state.slot
-    local hash = slot.hash
-    if not IsModelInCdimage(hash) or not IsModelValid(hash) or IsModelAPed(hash) ~= slot.ped
-        or IsModelAVehicle(hash) then
-        return 'unavailable or incompatible model'
-    end
-    state.model = hash
-    if not awaitAsset(state, hash, HasModelLoaded) then return 'model timeout' end
-
-    local anim = slot.ped and slot.entry.anim
-    local animate = false
-    if anim and anim.dict and anim.name and DoesAnimDictExist(anim.dict) then
-        state.dict = anim.dict
-        animate = awaitAsset(state, anim.dict, HasAnimDictLoaded)
-    end
-
     while active[slot] == state and #state.handles < slot.count do
         -- The player can move or teleport while the streaming API yields.
         local player = GetEntityCoords(PlayerPedId())
@@ -136,27 +150,66 @@ local function populate(state)
     end
 end
 
-local function worker()
+local function finish(state, reason)
+    release(state.model)
+    state.busy, state.model = false, nil
+    if active[state.slot] == state and reason then
+        if not state.failed then
+            print(('[jonathan_object] %s: %s'):format(state.slot.name, tostring(reason)))
+        end
+        state.failed = GetGameTimer()
+    else
+        state.failed = nil
+    end
+end
+
+local waitingForAnimation = {}
+local function place(state, key, ready)
+    -- A timed-out dictionary still permits a standing ped.
+    if type(key) == 'string' then return populate(state, ready) end
+    if not ready then return 'model timeout' end
+    local slot = state.slot
+    local anim = slot.ped and slot.entry.anim
+    if anim and anim.dict and anim.name and DoesAnimDictExist(anim.dict) then
+        -- Hold this ped's model until its animation batch completes.
+        request(key)
+        state.model = key
+        enqueue(state, anim.dict)
+        return waitingForAnimation
+    end
+    return populate(state, false)
+end
+
+worker = function()
     while #queue > 0 do
-        local state = table.remove(queue)
-        local slot = state.slot
-        if active[slot] == state then
-            local ok, reason = pcall(populate, state)
-            release(state.model)
-            release(state.dict)
-            state.busy, state.model, state.dict = false, nil, nil
-            if active[slot] == state and (not ok or reason) then
-                if not state.failed then
-                    print(('[jonathan_object] %s: %s'):format(slot.name, tostring(reason)))
+        local batch = table.remove(queue)
+        local ok, ready = pcall(awaitAsset, batch)
+        pending[batch.key] = nil
+        for i, state in ipairs(batch) do
+            if active[state.slot] == state then
+                if not ok then
+                    finish(state, ready)
+                else
+                    local placed, reason = pcall(place, state, batch.key, ready)
+                    if not placed or reason ~= waitingForAnimation then
+                        finish(state, reason)
+                        -- Spread entity creation across frames. Handing off to a
+                        -- shared dictionary or processing a timeout needs no yield.
+                        if not reason and i < #batch then Wait(0) end
+                    end
                 end
-                state.failed = GetGameTimer()
-            else
-                state.failed = nil
             end
         end
+        if batch.requested then release(batch.key) end
         Wait(0)
     end
     workers = workers - 1
+end
+
+local function compatible(slot)
+    local hash = slot.hash
+    return IsModelInCdimage(hash) and IsModelValid(hash) and IsModelAPed(hash) == slot.ped
+        and not IsModelAVehicle(hash)
 end
 
 function PropStream.ensure(slot)
@@ -173,18 +226,20 @@ function PropStream.ensure(slot)
     end
     if #handles >= slot.count then return end
 
-    state.busy = true
-    queue[#queue + 1] = state
-    if workers < maxWorkers then
-        workers = workers + 1
-        CreateThread(worker)
+    local ok, valid = pcall(compatible, slot)
+    if not ok or not valid then
+        return finish(state, 'unavailable or incompatible model')
     end
+    state.busy = true
+    enqueue(state, slot.hash)
 end
 
 function PropStream.prune(player)
     for slot, state in pairs(active) do
         if not player or PropStream.distance2(player, slot.entry.coords) >= release2 then
             active[slot] = nil
+            release(state.model)
+            state.model = nil
             for _, handle in ipairs(state.handles) do
                 if exists(handle, slot) and not NetworkGetEntityIsNetworked(handle) then
                     DeleteEntity(handle)
@@ -196,7 +251,7 @@ end
 
 function PropStream.stop()
     PropStream.prune(nil)
-    queue = {}
+    queue, pending = {}, {}
     for key in pairs(inUse) do
         inUse[key] = 1
         release(key)

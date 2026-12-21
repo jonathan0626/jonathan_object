@@ -73,7 +73,7 @@ For a group, add `radius = 30, maxprop = 8, mindistance = 2.0` to a model entry.
 
 ### Streaming and cleanup
 
-The client checks nearby grid cells every 500 ms. Up to four workers load assets, each with a five-second timeout per request. Failed placements retry after 15 seconds. A missing animation leaves the ped standing.
+The client checks nearby grid cells every 500 ms. Placements that need the same model or animation dictionary share one request and one five-second timeout. A row of identical lamps can wait on one worker while the other three load nearby assets. Failed placements retry after 15 seconds. A missing animation leaves the ped standing.
 
 The in-game `/clearprops` command requires the ESX `admin` group. It removes nearby unprotected objects on the caller's client and skips configured models, mission entities, attached objects and networked objects. It can affect other local scenery, so review the radius first.
 
