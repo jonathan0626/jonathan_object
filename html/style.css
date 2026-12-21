@@ -1,96 +1,108 @@
-/* 容器基礎設定 */
-* {
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
     margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-}
-
-/* 背景：若有需要可在整個 body 加一些特效（視情況使用）
-body {
-    background: #0e0e0e;
-    font-family: 'Microsoft JhengHei', 'Segoe UI', Arial, sans-serif;
-} 
-*/
-
-/* 文字容器 */
-#propTextContainer {
-    display: none;
-    position: absolute;
-    top: 50%;
-    right: 5%;
-    transform: translateY(-50%);
-    /* 漸層背景 + 半透明 + 帶點炫光 */
-    background: linear-gradient(135deg, rgba(10, 15, 30, 0.9), rgba(0, 50, 80, 0.8));
-    
-    padding: 20px;
-    border-radius: 12px;
-    box-shadow: 0 0 15px rgba(0, 255, 255, 0.3), 0 0 30px rgba(0, 200, 255, 0.2);
-    color: #fff;
-    font-family: 'Microsoft JhengHei', 'Segoe UI', Arial, sans-serif;
-    text-align: left;
-    z-index: 9999;
-    max-width: 450px;
-    min-width: 300px;
-    word-wrap: break-word;
-    word-break: break-word;
-    opacity: 0;
-    transition: opacity 0.5s ease, transform 0.5s ease;
+    background: transparent;
     overflow: hidden;
-    border: 1px solid rgba(0, 255, 255, 0.3);
+    font-family: "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif;
+    pointer-events: none;
+    user-select: none;
 }
 
-/* 顯示時的動畫效果 */
+#propTextContainer {
+    --edge: clamp(14px, 4vw, 96px);
+    --accent: #ffc468;
+    position: fixed;
+    top: 50%;
+    right: var(--edge);
+    width: min(388px, 100vw - 2 * var(--edge));
+    max-height: calc(100vh - 24px);
+    overflow: auto;
+    padding: 18px 20px;
+    color: #faf9f6;
+    overflow-wrap: anywhere;
+    border: 1px solid rgba(235, 238, 244, .16);
+    border-radius: 15px;
+    /* A translucent fill keeps CEF overlays transparent outside the card. */
+    background:
+        radial-gradient(ellipse at 0 0, rgba(255, 176, 68, .09), transparent 62%),
+        linear-gradient(120deg, rgba(29, 32, 38, .96), rgba(16, 20, 27, .92));
+    box-shadow: 0 6px 22px rgba(0, 0, 0, .19), inset 0 1px rgba(255, 255, 255, .04);
+    opacity: 0;
+    transform: translate(8px, -50%);
+    transition: opacity 160ms ease, transform 160ms ease-out;
+}
+
 #propTextContainer.show {
     opacity: 1;
-    transform: translateY(-50%) translateX(0);
+    transform: translate(0, -50%);
 }
 
-#propTextContainer.hide {
-    opacity: 0;
-    transform: translateY(-50%) translateX(20px); /* 滑動淡出 */
+header, #propCloseHint, .mark {
+    display: flex;
+    align-items: center;
 }
 
-/* 標題樣式 */
+header { gap: 12px; }
+
+.mark {
+    flex: none;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    color: var(--accent);
+    background: rgba(252, 179, 76, .09);
+    border: 1px solid rgba(255, 194, 100, .27);
+}
+
 #propTitle {
-    font-size: 24px;
-    font-weight: bold;
-    margin-bottom: 10px;
-    /* 藍色霓虹光 */
-    color: #00FFFF;
-    text-shadow: 0 0 5px rgba(0, 255, 255, 0.8), 0 0 20px rgba(0, 255, 255, 0.6);
-    line-height: 1.2;
+    min-width: 0;
+    margin: 0;
+    font-size: 20px;
+    font-weight: 650;
+    line-height: 1.35;
+    letter-spacing: .025em;
 }
 
-/* 描述樣式 */
-#propDescription {
-    font-size: 16px;
-    color: #d0d0d0;
-    line-height: 1.6;
-    margin-bottom: 10px;
-    white-space: pre-line;
-    text-shadow: 0 0 5px rgba(0, 200, 255, 0.2);
-}
-
-/* 關閉提示（按 X 關閉） */
 #propCloseHint {
-    font-size: 14px;
-    color: #9aefff;
-    margin-top: 5px;
-    display: none;
-    text-align: right;
-    text-shadow: 0 0 5px rgba(0, 150, 200, 0.7);
+    flex: none;
+    gap: 7px;
+    margin-left: auto;
+    color: #ccd1d9;
+    font-size: 12px;
+    white-space: nowrap;
 }
 
-/* 滾動條美化 (如內容過多時) */
-#propTextContainer::-webkit-scrollbar {
-    width: 8px;
+kbd {
+    text-align: center;
+    width: 23px;
+    border: 1px solid #686a70;
+    border-bottom-width: 2px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, .07);
+    color: #fff;
+    font: 600 12px/20px "Segoe UI", sans-serif;
 }
 
-#propTextContainer::-webkit-scrollbar-thumb {
-    background: linear-gradient(180deg, rgba(0,255,255,0.8), rgba(0,100,130,0.8));
-    border-radius: 10px;
+#propDescription {
+    margin: 13px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid rgba(236, 238, 245, .12);
+    color: #e0e3e8;
+    line-height: 1.7;
+    white-space: pre-line;
 }
 
-#propTextContainer::-webkit-scrollbar-track {
-    background: rgba(0, 20, 30, 0.8);
+@media (max-width: 440px), (max-height: 420px) {
+    #propTextContainer { padding: 13px 15px; }
+    header { gap: 9px; }
+    .mark { width: 32px; height: 32px; }
+    #propTitle { font-size: 17px; }
+    #propDescription { margin-top: 10px; padding-top: 9px; line-height: 1.5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #propTextContainer { transition: none; }
 }
