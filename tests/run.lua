@@ -20,7 +20,8 @@ local function client(points)
     local hooks, threads, nextId, now = {}, {}, 10, 0
     local sim = {
         player = position(0), events = hooks, entities = {}, messages = {},
-        requests = {}, releases = {}, created = 0, key = false, warnings = {}
+        requests = {}, releases = {}, created = 0, key = false, warnings = {},
+        animRequests = 0, animReleases = 0, slow = { [9] = true }
     }
     local function newEntity(hash, x, y, z, net)
         assert(net == false)
@@ -44,7 +45,7 @@ local function client(points)
         IsModelAPed = function(hash) return hash == 3 end,
         IsModelAVehicle = function() return false end,
         RequestModel = function(hash) sim.requests[hash] = (sim.requests[hash] or 0) + 1 end,
-        HasModelLoaded = function(hash) return hash ~= 9 or sim.ready end,
+        HasModelLoaded = function(hash) return not sim.slow[hash] or sim.ready end,
         SetModelAsNoLongerNeeded = function(hash) sim.releases[hash] = (sim.releases[hash] or 0) + 1 end,
         CreateObject = newEntity,
         CreatePed = function(_, hash, x, y, z, _, net) return newEntity(hash, x, y, z, net) end,
@@ -53,8 +54,9 @@ local function client(points)
         FreezeEntityPosition = noop, PlaceObjectOnGroundProperly = noop,
         GetGroundZFor_3dCoord = function() return false, 0 end,
         SetEntityInvincible = noop, SetBlockingOfNonTemporaryEvents = noop, SetEntityCollision = noop,
-        RequestAnimDict = noop, DoesAnimDictExist = yes, HasAnimDictLoaded = function() return not sim.delayAnim end,
-        RemoveAnimDict = function() sim.animReleased = true end,
+        RequestAnimDict = function() sim.animRequests = sim.animRequests + 1 end,
+        DoesAnimDictExist = yes, HasAnimDictLoaded = function() return not sim.delayAnim end,
+        RemoveAnimDict = function() sim.animReleases = sim.animReleases + 1 end,
         TaskPlayAnim = function(id, _, clip) sim.entities[id].clip = clip end,
         DoesEntityExist = function(id) return sim.entities[id] ~= nil end,
         GetEntityModel = function(id) return sim.entities[id].hash end,
@@ -168,18 +170,103 @@ check('bad or slow models cannot block a neighboring prop, ped or label', functi
     })
     s.advance(6000)
     assert(s.created == 2 and s.messages[1].title == 'load')
-    assert(s.animReleased and (s.entities[11].clip or s.entities[12].clip) == 'idle')
+    assert(s.animReleases == 1 and (s.entities[11].clip or s.entities[12].clip) == 'idle')
     assert(s.requests[9] == 1 and s.releases[9] == 1 and #s.warnings == 2)
     s.ready = true
     s.advance(15500)
     assert(s.created == 3 and s.releases[9] == 2)
 end)
 
+check('one repeated slow model leaves workers free for unrelated placements', function()
+    local points = {{coords = position(0), model = 'prop', ped = 'actor'}}
+    for i = 1, 9 do points[#points + 1] = {coords = position(i), model = 'delayed'} end
+    local s = client(points)
+    s.advance(200)
+    assert(s.created == 2, ('expected two ready neighbors by 200 ms, got %d'):format(s.created))
+    assert(s.requests[9] == 1 and not s.releases[9])
+    s.ready = true
+    s.advance(500)
+    assert(s.created == 11 and s.threads() == 1)
+    assert(s.requests[9] == 1 and s.releases[9] == 1)
+end)
+
+check('a shared model times out once and retries together after the cooldown', function()
+    local points = {}
+    for i = 1, 9 do points[i] = {coords = position(i), model = 'delayed'} end
+    local s = client(points)
+    s.advance(5300)
+    assert(s.created == 0 and s.threads() == 1)
+    assert(s.requests[9] == 1 and s.releases[9] == 1)
+    s.ready = true
+    s.advance(14000)
+    assert(s.created == 0 and s.requests[9] == 1)
+    s.advance(1500)
+    assert(s.created == 9 and s.requests[9] == 2 and s.releases[9] == 2)
+end)
+
+check('a later arrival can keep a request alive after its first placement leaves', function()
+    local s = client({{coords = position(0), model = 'delayed'}, {coords = position(15), model = 'delayed'}})
+    s.advance(100)
+    s.player = position(7)
+    s.advance(500)
+    s.player = position(15)
+    s.advance(500)
+    s.ready = true
+    s.advance(100)
+    assert(s.created == 1 and s.entities[11].pos.x == 15)
+    assert(s.requests[9] == 1 and s.releases[9] == 1)
+end)
+
+check('distinct slow requests still respect the four-worker cap and cancel cleanly', function()
+    local points = {}
+    for i = 1, 8 do points[i] = {coords = position(i), model = i + 10} end
+    local s = client(points)
+    for _, point in ipairs(points) do s.slow[point.model] = true end
+    s.advance(100)
+    assert(count(s.requests) == 4 and s.threads() == 5)
+    s.player = position(100)
+    s.advance(650)
+    assert(count(s.requests) == 4 and count(s.releases) == 4)
+    assert(s.threads() == 1 and s.created == 0)
+end)
+
+check('peds share a delayed dictionary and keep their model until the last placement', function()
+    local points = {{coords = position(0), model = 'prop', ped = 'actor'}}
+    for i = 1, 7 do
+        points[#points + 1] = {coords = position(i), ped = 'actor', anim = {dict = 'd', name = 'idle'}}
+    end
+    local s = client(points)
+    s.delayAnim = true
+    s.advance(200)
+    assert(s.created == 2 and s.requests[3] == 1 and not s.releases[3])
+    assert(s.animRequests == 1 and s.animReleases == 0)
+    s.delayAnim = false
+    s.advance(300)
+    local animated = 0
+    for _, entity in pairs(s.entities) do
+        if entity.clip == 'idle' then animated = animated + 1 end
+    end
+    assert(s.created == 9 and animated == 7 and s.releases[3] == 1)
+    assert(s.animReleases == 1 and s.threads() == 1)
+end)
+
+check('leaving during a shared animation releases all model references', function()
+    local s = client({
+        {coords = position(1), ped = 'actor', anim = {dict = 'd', name = 'idle'}},
+        {coords = position(2), ped = 'actor', anim = {dict = 'd', name = 'idle'}}
+    })
+    s.delayAnim = true
+    s.advance(100)
+    s.player = position(100)
+    s.advance(600)
+    assert(s.created == 0 and s.releases[3] == 1 and s.animReleases == 1 and s.threads() == 1)
+end)
+
 check('timed-out animation still leaves a usable ped', function()
     local s = client({{coords = position(0), ped = 'actor', anim = {dict = 'd', name = 'idle'}}})
     s.delayAnim = true
     s.advance(6000)
-    assert(s.created == 1 and not s.entities[11].clip and s.animReleased)
+    assert(s.created == 1 and not s.entities[11].clip and s.animReleases == 1)
     assert(s.releases[3] == 1 and #s.warnings == 0)
 end)
 
