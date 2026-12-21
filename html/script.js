@@ -1,43 +1,81 @@
-window.addEventListener('message', function(event) {
-    const data = event.data;
-    const container = document.getElementById('propTextContainer');
-    const titleElement = document.getElementById('propTitle');
-    const descriptionElement = document.getElementById('propDescription');
-    const closeHintElement = document.getElementById('propCloseHint');
+(() => {
+    'use strict';
 
-    if (data.action === 'showText') {
-        titleElement.innerText = data.title || '';
-        descriptionElement.innerText = data.description || '';
+    const panel = document.getElementById('propTextContainer');
+    const heading = document.getElementById('propTitle');
+    const body = document.getElementById('propDescription');
+    const hint = document.getElementById('propCloseHint');
+    let hideTimer;
+    panel.hidden = true;
 
-        if (data.size) {
-            descriptionElement.style.fontSize = data.size + "px";
-        } else {
-            descriptionElement.style.fontSize = "14px";
-        }
-
-        // 顯示「按 X 鍵關閉」提示
-        if (data.showCloseHint) {
-            closeHintElement.innerText = "按 X 關閉";
-            closeHintElement.style.display = "block";
-        } else {
-            closeHintElement.innerText = "";
-            closeHintElement.style.display = "none";
-        }
-
-        // 顯示並淡入
-        container.style.display = 'block';
-        setTimeout(() => {
-            container.classList.remove('hide');
-            container.classList.add('show');
-        }, 10);
+    function updateText(element, value) {
+        element.textContent = typeof value === 'string' ? value : '';
+        element.hidden = !element.textContent;
     }
 
-    if (data.action === 'hideText') {
-        // 淡出並隱藏
-        container.classList.remove('show');
-        container.classList.add('hide');
-        setTimeout(() => {
-            container.style.display = 'none';
-        }, 500); // 與 CSS transition 時間一致
+    function fitDescription() {
+        if (panel.hidden || body.hidden) return;
+        // The overlay never takes mouse focus. Avoid relying on scrolling.
+        const size = Math.min(40, Math.max(10, Number(body.dataset.size)));
+        body.style.fontSize = size + 'px';
+        if (panel.scrollHeight <= panel.clientHeight) return;
+        let low = 10;
+        let high = Math.floor(size);
+        while (low < high) {
+            const mid = Math.ceil((low + high) / 2);
+            body.style.fontSize = mid + 'px';
+            if (panel.scrollHeight > panel.clientHeight) high = mid - 1;
+            else low = mid;
+        }
+        body.style.fontSize = low + 'px';
     }
-});
+
+    function finishHide() {
+        if (panel.classList.contains('hide')) panel.hidden = true;
+    }
+
+    function hide() {
+        if (panel.hidden || panel.classList.contains('hide')) return;
+        panel.classList.remove('show');
+        panel.classList.add('hide');
+        // A transition may be suppressed by reduced motion or a suspended frame.
+        hideTimer = setTimeout(finishHide, 200);
+    }
+
+    panel.addEventListener('transitionend', event => {
+        if (event.target === panel && event.propertyName === 'opacity') finishHide();
+    });
+
+    window.addEventListener('message', ({ data }) => {
+        if (!data || typeof data !== 'object') return;
+        if (data.action === 'hideText') return hide();
+        if (data.action !== 'showText') return;
+
+        clearTimeout(hideTimer);
+        updateText(heading, data.title);
+        updateText(body, data.description);
+        hint.hidden = !data.showCloseHint;
+        const size = Number(data.size);
+        body.dataset.size = Number.isFinite(size) && size > 0 ? size : 14;
+
+        panel.classList.remove('hide');
+        if (heading.hidden && body.hidden) {
+            panel.hidden = true;
+            panel.classList.remove('show');
+            return;
+        }
+        panel.hidden = false;
+        if (body.hidden) void panel.offsetWidth;
+        else fitDescription();
+        panel.classList.add('show');
+    });
+
+    window.addEventListener('resize', fitDescription);
+    if (typeof GetParentResourceName === 'function') {
+        fetch('https://' + GetParentResourceName() + '/ready', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}'
+        }).catch(() => {}); // The next proximity change still sends a fresh label.
+    }
+})();

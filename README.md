@@ -1,77 +1,91 @@
-# Jonathan_Object
+<picture>
+  <source media="(max-width: 640px)" srcset="./docs/images/cover-mobile.webp">
+  <img src="./docs/images/cover.webp" width="100%" alt="World Objects · FiveM">
+</picture>
 
-## Introduction
-**Jonathan_Object** is a FiveM script that allows you to create, manage, and display custom props and peds in GTA V.  
-It supports spawning objects with floating text, NPCs with animations, resource collection points, crafting stations, and interactive decorations.  
-This resource enhances roleplay and survival gameplay by providing immersive world-building elements.  
-<img width="1189" height="819" alt="image" src="https://github.com/user-attachments/assets/403ea8a5-1a23-4db3-b71a-4f764992ff8a" />
+Place local props and animated peds in FiveM, then show the nearest location tip as players approach.
 
+<p align="center">
+  <a href="#install">Install</a> &nbsp;·&nbsp;
+  <a href="#configure">Configure</a> &nbsp;·&nbsp;
+  <a href="#verify">Verify</a>
+</p>
 
-## Features
-- Spawn static props and NPCs with customizable coordinates and headings  
-- Define floating text (title, description, font size) when players approach props  
-- Configure crafting stations, shops, banks, medical units, and decorative objects  
-- Add enemy NPCs (infected, bosses) with animations and descriptions  
-- Radius-based random prop spawning with configurable limits  
-- Built-in **clearprops** function to remove unwanted objects around players  
-- Integrated with NUI (HTML/CSS/JS) for immersive floating UI text  
+<details>
+<summary>Location prompt · Current NUI preview</summary>
 
-## Installation
-1. Clone or download the repository into your FiveM resources folder:  
-   git clone https://github.com/jonathan0626/jonathan_animal.git [FiveM]/jonathan_object  
+<p align="center">
+  <img src="./docs/images/prompt.webp" width="460" alt="Traditional Chinese location tip with an amber object icon and the X key to dismiss">
+</p>
 
-2. Add the resource to your server.cfg:  
-   ensure jonathan_object  
+[View the earlier in-game prompt](https://github.com/user-attachments/assets/403ea8a5-1a23-4db3-b71a-4f764992ff8a)
 
-3. Make sure to include the provided HTML/CSS/JS files inside the resource for NUI support.  
+</details>
 
-## Configuration
-Edit the config.lua file to customize props and NPCs.  
-Below is a sample configuration:  
+## Install
 
-Config = {}
+Use a FiveM server with ESX Legacy (`es_extended` with `imports.lua`). From your server's `resources` directory, run
 
--- Object & text visibility distances
-Config.propdistance = 300.0   -- prop spawn distance
-Config.textdistance = 3.0     -- floating text distance
-Config.clearprop_radius = 300.0 -- clear non-whitelisted props in this radius
+```sh
+git clone https://github.com/jonathan0626/jonathan_object.git
+```
 
--- Example props
+Start ESX and any custom model or map resources before this resource in `server.cfg`.
+
+```cfg
+ensure es_extended
+ensure jonathan_object
+```
+
+The supplied [placements](config.lua) include custom assets such as `ore5` and `creature01`. Supply those assets separately or replace their entries with stock models. The NUI uses local files and requires no build step.
+
+## Configure
+
+For a first test, replace `Config.Props` in `config.lua` with the following list. Keep the distance settings above it. The fourth coordinate is the heading in degrees.
+
+```lua
 Config.Props = {
     {
         model = 'prop_worklight_01a',
-        coords = vector4(2358.2656, 3117.2409, 47.2087, -50),
-        title = 'Medical Department',
-        description = 'After death, you will respawn here.',
+        coords = vector4(2358.27, 3117.24, 47.21, -50.0),
+        title = '醫務部',
+        description = '死亡後會復活在醫務部',
         textsize = 14
     },
     {
-        model = 'v_ret_fh_kitchtable',
-        coords = vector4(-3583.1045, -4001.3500, 56.5198, 180),
-        title = 'Restaurant',
-        description = 'You can use the nearby crafting table to create food.',
-        textsize = 14
-    },
-    {
-        ped = 's_m_y_prismuscl_01',
-        coords = vector4(-3623.4072, -4006.3367, 56.5397, 270),
-        title = "Infected",
-        description = "A common infected enemy. Harmless alone, but deadly in groups.",
-        textsize = 14,
-        anim = { dict = 'move_m@drunk@verydrunk', name = "idle" }
+        ped = 's_m_m_doctor_01',
+        coords = vector4(2355.27, 3117.24, 47.21, 90.0),
+        anim = { dict = 'amb@world_human_clipboard@male@idle_a', name = 'idle_c' }
     }
 }
+```
 
-## Usage
-- Walk near configured props/peds to see floating descriptions  
-- Press X to temporarily hide the floating text  
-- Use /clearprops (or trigger the event myplugin:clearprops) to clean up non-whitelisted props  
+| Setting | Default | Behavior |
+| --- | ---: | --- |
+| `Config.propdistance` | 300 m | Spawn local entities near each placement. |
+| `Config.despawn_buffer` | 20 m | Keep entities for another 20 m beyond the spawn boundary. |
+| `Config.textdistance` | 3 m | Show the closest title or description. |
+| `Config.clearprop_radius` | 300 m | Limit the admin cleanup area. |
 
-## License
-This project is licensed under the MIT License. See the LICENSE file for details.  
+For a group, add `radius = 30, maxprop = 8, mindistance = 2.0` to a model entry. Each client samples its own positions inside the circle. The label stays at the configured center. If spacing leaves no room, the group can contain fewer objects.
 
-## Contributing
-Contributions are welcome! Please submit a Pull Request with your ideas and improvements.  
+**X** dismisses the current tip until the player leaves its text range. Tips describe locations. Connect gameplay such as crafting, harvesting or respawning separately.
 
-## Contact
-If you have any questions or suggestions, feel free to reach out. Your feedback is greatly appreciated.  
+### Streaming and cleanup
+
+The client checks nearby grid cells every 500 ms. Up to four workers load assets, each with a five-second timeout per request. Failed placements retry after 15 seconds. A missing animation leaves the ped standing.
+
+The in-game `/clearprops` command requires the ESX `admin` group. It removes nearby unprotected objects on the caller's client and skips configured models, mission entities, attached objects and networked objects. It can affect other local scenery, so review the radius first.
+
+## Verify
+
+Run the offline checks from the repository root with Lua 5.4 and Node.js 20 or later.
+
+```sh
+lua tests/run.lua
+node --test tests/nui.test.cjs
+```
+
+The suites simulate FiveM natives and NUI messages. In game, approach the work light, press **X**, leave the text radius and return. Move beyond the unload boundary and back to check that only one light appears.
+
+[MIT License](LICENSE) · Jonathan Peng

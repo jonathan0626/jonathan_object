@@ -2,10 +2,8 @@ Config = {}
 
 Config.propdistance = 300.0   -- 物件生成距離
 Config.textdistance = 3.0    -- 文字顯示距離
-Config.clearprop_radius = 300.0
-
-
--- clearprops
+Config.clearprop_radius = 300.0 -- 管理員清除無主物件的範圍
+Config.despawn_buffer = 20.0    -- 離開生成範圍後再多保留的距離，避免在邊界反覆載入
 
 Config.Props = {
     --Example
@@ -142,8 +140,6 @@ Config.Props = {
     { model = 'prop_bar_fridge_02', coords = vector4(-3581.8859863281, -4003.5881347656, 56.519840240479, 180)},
     { model = 'v_ret_ml_liqshelfc', coords = vector4(-3578.8134765625, -4003.5725097656, 56.519840240479, 180)},
     { model = 'prop_table_01', coords = vector4(-3586.7485351562, -3997.9814453125, 56.519824981689, 90)},
-    { model = 'prop_table_01', coords = vector4(-3586.7175292969, -4000.6806640625, 56.519828796387, 90)},
-
     { model = 'prop_table_01', coords = vector4(-3586.7175292969, -4000.6806640625, 56.519828796387, 90)},
 
     { model = 'gtarus_modernchair_june2', coords = vector4(-3586.6999511719, -3987.5, 56.519824981689, 0.0),

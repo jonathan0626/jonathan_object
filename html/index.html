@@ -1,16 +1,26 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <title>PropText</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>地點提示</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div id="propTextContainer" style="display: none;">
-        <div id="propTitle"></div>
-        <div id="propDescription"></div>
-        <div id="propCloseHint" class="close-hint"></div>
-    </div>
+    <aside id="propTextContainer" role="status" aria-live="polite" aria-atomic="true" hidden>
+        <header>
+            <span class="mark" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke="currentColor"
+                    stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+                    <path d="M14 2.6 24 8v12L14 25.4 4 20V8Z"/>
+                    <path d="m4 8 10 5.4L24 8M14 13.4v12M9 5.3l10 5.4v4.1"/>
+                </svg>
+            </span>
+            <h2 id="propTitle"></h2>
+            <div id="propCloseHint"><kbd>X</kbd>關閉</div>
+        </header>
+        <p id="propDescription"></p>
+    </aside>
     <script src="script.js"></script>
 </body>
 </html>
