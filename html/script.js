@@ -71,11 +71,24 @@
     });
 
     window.addEventListener('resize', fitDescription);
-    if (typeof GetParentResourceName === 'function') {
-        fetch('https://' + GetParentResourceName() + '/ready', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: '{}'
-        }).catch(() => {}); // The next proximity change still sends a fresh label.
+    // A stationary player gets no further proximity updates if startup races Lua.
+    async function ready(retries = 3) {
+        if (!panel.hidden) return;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 2000);
+        try {
+            const response = await fetch('https://' + GetParentResourceName() + '/ready', {
+                method: 'POST',
+                signal: controller.signal,
+                headers: { 'Content-Type': 'application/json' },
+                body: '{}'
+            });
+            if (!response.ok) throw new Error('Prompt sync failed');
+        } catch {
+            if (retries) setTimeout(() => ready(retries - 1), 500);
+        } finally {
+            clearTimeout(timer);
+        }
     }
+    if (typeof GetParentResourceName === 'function') ready();
 })();
