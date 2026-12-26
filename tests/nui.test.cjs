@@ -7,7 +7,7 @@ const { runInNewContext } = require('node:vm');
 const html = readFileSync(join(__dirname, '../html/index.html'), 'utf8');
 const source = readFileSync(join(__dirname, '../html/script.js'), 'utf8');
 
-function fixture() {
+function fixture(bridge = {}) {
     const events = {};
     const timers = new Map();
     const nodes = {};
@@ -25,6 +25,7 @@ function fixture() {
         };
     }
     runInNewContext(source, {
+        AbortController, ...bridge,
         document: { getElementById: id => nodes[id] },
         window: { addEventListener(name, fn) { events[name] = fn; } },
         setTimeout(fn) { timers.set(++nextId, fn); return nextId; },
@@ -32,11 +33,33 @@ function fixture() {
     });
     return {
         panel: nodes.propTextContainer, title: nodes.propTitle,
-        body: nodes.propDescription, hint: nodes.propCloseHint, events,
+        body: nodes.propDescription, hint: nodes.propCloseHint, events, timers,
         send: data => events.message({ data }),
-        finishTimers: () => { for (const fn of timers.values()) fn(); }
+        finishTimers: () => { for (const [id, fn] of [...timers]) { timers.delete(id); fn(); } }
     };
 }
+
+test('a stalled startup retries until a label arrives, without polling a visible panel', async () => {
+    const calls = [];
+    const ui = fixture({
+        GetParentResourceName: () => 'props',
+        fetch(url, {signal}) {
+            calls.push(url);
+            return new Promise((_, reject) => signal.addEventListener('abort', reject));
+        }
+    });
+    ui.finishTimers();
+    await new Promise(setImmediate);
+    ui.finishTimers();
+    assert.deepEqual(calls, ['https://props/ready', 'https://props/ready']);
+    ui.finishTimers();
+    await new Promise(setImmediate);
+    ui.send({action: 'showText', title: 'Welcome'});
+    ui.finishTimers();
+    assert.equal(ui.title.textContent, 'Welcome');
+    assert.equal(calls.length, 2);
+    assert.equal(ui.timers.size, 0);
+});
 
 test('a delayed fade-out cannot hide the next label', () => {
     const { panel, title, send, events, finishTimers } = fixture();
